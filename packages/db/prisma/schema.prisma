@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MembershipRole {
+  admin
+  editor
+  viewer
+}
+
+enum PageStatus {
+  draft
+  published
+}
+
+enum DomainStatus {
+  pending
+  verified
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  sites       Site[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+}
+
+model Membership {
+  id        String          @id @default(cuid())
+  role      MembershipRole  @default(viewer)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId String
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+model Site {
+  id        String   @id @default(cuid())
+  name      String
+  subdomain String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId String
+
+  pages   Page[]
+  domains Domain[]
+  assets  Asset[]
+}
+
+model Domain {
+  id        String       @id @default(cuid())
+  hostname  String       @unique
+  status    DomainStatus @default(pending)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  site   Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  siteId String
+}
+
+model Page {
+  id        String     @id @default(cuid())
+  slug      String
+  title     String
+  status    PageStatus @default(draft)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  publishedAt DateTime?
+
+  site   Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  siteId String
+
+  contents PageContent[]
+
+  @@unique([siteId, slug])
+  @@index([status, publishedAt])
+}
+
+model PageContent {
+  id        String   @id @default(cuid())
+  version   Int
+  content   Json
+  createdAt DateTime @default(now())
+
+  page   Page   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  pageId String
+
+  @@index([pageId, createdAt])
+}
+
+model Asset {
+  id        String   @id @default(cuid())
+  url       String
+  mime      String
+  size      Int
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now())
+
+  site   Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  siteId String
+}
+
